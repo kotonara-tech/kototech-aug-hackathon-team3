@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AdviceOutput } from "@/components/AdviceOutput";
+import { DataSourceBadge } from "@/components/DataSourceBadge";
 import { DetailPanel } from "@/components/DetailPanel";
 import { LocationSelector } from "@/components/LocationSelector";
 import { OutlineNav } from "@/components/OutlineNav";
@@ -135,7 +136,8 @@ export default function Page() {
         </div>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
-          <div className="order-last lg:order-none">
+          <div className="order-last space-y-6 lg:order-none">
+            <DataSourceBadge status={result?.dataSource ?? null} />
             <AdviceOutput result={result} />
           </div>
 

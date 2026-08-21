@@ -16,12 +16,38 @@ export type PropertyDetail = {
 
 export type PropertyDetailField = keyof PropertyDetail;
 
-/** 診断結果。バックエンド（Python API）実装後に本体が入る。 */
+/** レポートに使ったオープンデータの 1 指標 */
+export type DataSourceIndicator = {
+  label: string;
+  /** 単位付きの表示用文字列（例 "10.88%"） */
+  display: string;
+  year: number;
+  /** 市区町村の値か、都道府県の値か */
+  scope: "city" | "prefecture";
+};
+
+/** オープンデータを取得できたかどうか。画面に出す */
+export type DataSourceStatus = {
+  /** 指標を 1 件でも取得できたか */
+  available: boolean;
+  /** データ提供元 */
+  source: string;
+  /** 照合できた地域。名前が引けなければ null */
+  region: { code: string; name: string } | null;
+  /** 取得できた指標 */
+  indicators: DataSourceIndicator[];
+  /** 取得できなかったときの理由 */
+  note: string | null;
+};
+
+/** 診断結果。 */
 export type AdviceResult = {
   /** 推奨アクション（売却 / 賃貸 / 保持） */
   recommendation: "sell" | "rent" | "hold";
   /** セクション id をキーにした本文 */
   sections: Record<string, string>;
+  /** オープンデータの取得状況 */
+  dataSource: DataSourceStatus;
 };
 
 /** API へ送る詳細項目。未入力の項目はキーごと省く。Python 側に合わせて snake_case。 */

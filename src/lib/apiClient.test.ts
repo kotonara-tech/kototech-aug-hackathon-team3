@@ -11,6 +11,15 @@ const REQUEST: AdviceRequest = {
 const RESULT: AdviceResult = {
   recommendation: "sell",
   sections: { summary: "売却が有力です。" },
+  dataSource: {
+    available: true,
+    source: "統計ダッシュボード",
+    region: { code: "26104", name: "京都市中京区" },
+    indicators: [
+      { label: "空き家率", display: "10.82%", year: 2023, scope: "city" },
+    ],
+    note: null,
+  },
 };
 
 function mockFetch(response: Response) {

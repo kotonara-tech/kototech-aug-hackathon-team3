@@ -14,6 +14,15 @@ beforeEach(() => {
   postAdviceMock.mockResolvedValue({
     recommendation: "sell",
     sections: { summary: "売却が有力です。" },
+    dataSource: {
+      available: true,
+      source: "統計ダッシュボード（総務省統計局・利用登録不要の公開API）",
+      region: { code: "26104", name: "京都市中京区" },
+      indicators: [
+        { label: "空き家率", display: "10.82%", year: 2023, scope: "city" },
+      ],
+      note: null,
+    },
   });
 });
 
@@ -85,7 +94,17 @@ describe("空き家アドバイス画面", () => {
 
     await waitFor(() => expect(submit).toBeDisabled());
     expect(screen.getByRole("button", { name: /診断中/ })).toBeInTheDocument();
-    release({ recommendation: "sell", sections: {} });
+    release({
+      recommendation: "sell",
+      sections: {},
+      dataSource: {
+        available: false,
+        source: "統計ダッシュボード",
+        region: null,
+        indicators: [],
+        note: null,
+      },
+    });
   });
 
   it("診断結果を受け取ると出力欄に反映される", async () => {
@@ -105,5 +124,42 @@ describe("空き家アドバイス画面", () => {
     const error = await screen.findByTestId("submit-error");
     expect(error).toHaveTextContent("APIに接続できません");
     expect(submit).toBeEnabled();
+  });
+
+  it("診断前はオープンデータの取得状況を表示しない", () => {
+    render(<Page />);
+    expect(screen.queryByTestId("data-source")).not.toBeInTheDocument();
+  });
+
+  it("診断するとオープンデータを取得できたことを表示する", async () => {
+    render(<Page />);
+    const { user, submit } = await fillForm();
+    await user.click(submit);
+
+    const badge = await screen.findByTestId("data-source");
+    expect(badge).toHaveAttribute("data-available", "true");
+    expect(badge).toHaveTextContent("京都市中京区");
+    expect(badge).toHaveTextContent("空き家率");
+  });
+
+  it("オープンデータを取得できなかったときはその旨を表示する", async () => {
+    postAdviceMock.mockResolvedValue({
+      recommendation: "hold",
+      sections: {},
+      dataSource: {
+        available: false,
+        source: "統計ダッシュボード（総務省統計局・利用登録不要の公開API）",
+        region: null,
+        indicators: [],
+        note: "市区町村名を照合できませんでした。",
+      },
+    });
+    render(<Page />);
+    const { user, submit } = await fillForm();
+    await user.click(submit);
+
+    const badge = await screen.findByTestId("data-source");
+    expect(badge).toHaveAttribute("data-available", "false");
+    expect(badge).toHaveTextContent("取得できませんでした");
   });
 });
