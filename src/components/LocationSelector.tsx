@@ -5,17 +5,20 @@ import { PREFECTURES } from "@/lib/prefectures";
 type Props = {
   prefecture: string;
   city: string;
-  cities: string[];
   onPrefectureChange: (value: string) => void;
   onCityChange: (value: string) => void;
 };
 
-const selectClass =
+const fieldClass =
   "w-full appearance-none rounded-2xl border-2 border-slate-200 bg-white " +
-  "px-5 py-5 pr-12 text-2xl font-semibold text-slate-900 shadow-sm " +
+  "px-5 py-5 text-2xl font-semibold text-slate-900 shadow-sm " +
   "transition outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 " +
   "disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 " +
   "sm:text-3xl";
+
+const selectClass = `${fieldClass} pr-12`;
+
+const inputClass = `${fieldClass} placeholder:font-normal placeholder:text-slate-400`;
 
 function Chevron() {
   return (
@@ -37,7 +40,6 @@ function Chevron() {
 export function LocationSelector({
   prefecture,
   city,
-  cities,
   onPrefectureChange,
   onCityChange,
 }: Props) {
@@ -58,7 +60,7 @@ export function LocationSelector({
         空き家のある場所を選ぶ
       </h2>
       <p className="mt-2 text-slate-600">
-        まずは都道府県と市区町村を選択してください。ここが診断のいちばんの土台になります。
+        まずは都道府県を選び、市区町村を入力してください。ここが診断のいちばんの土台になります。
       </p>
 
       <div className="mt-8 grid gap-6 md:grid-cols-2">
@@ -94,33 +96,16 @@ export function LocationSelector({
           >
             市区町村
           </label>
-          <div className="relative">
-            <select
-              id="city"
-              className={selectClass}
-              value={city}
-              disabled={cityDisabled}
-              onChange={(e) => onCityChange(e.target.value)}
-            >
-              <option value="">
-                {cityDisabled ? "先に都道府県を選択" : "選択してください"}
-              </option>
-              {cities.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <Chevron />
-          </div>
-          {!cityDisabled && cities.length === 0 && (
-            <p
-              data-testid="city-empty-note"
-              className="mt-2 text-sm text-amber-700"
-            >
-              市区町村の一覧は API 接続後に表示されます（現在は未接続）。
-            </p>
-          )}
+          <input
+            id="city"
+            type="text"
+            className={inputClass}
+            value={city}
+            disabled={cityDisabled}
+            placeholder={cityDisabled ? "先に都道府県を選択" : "例）世田谷区"}
+            autoComplete="address-level2"
+            onChange={(e) => onCityChange(e.target.value)}
+          />
         </div>
       </div>
     </section>

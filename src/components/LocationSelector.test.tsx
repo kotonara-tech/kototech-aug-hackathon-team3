@@ -1,7 +1,24 @@
+import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { LocationSelector } from "./LocationSelector";
+
+/** 制御コンポーネントなので、入力の積み上がりは呼び出し側の state ごと検証する */
+function ControlledCity({ onCityChange }: { onCityChange: (v: string) => void }) {
+  const [city, setCity] = useState("");
+  return (
+    <LocationSelector
+      prefecture="東京都"
+      city={city}
+      onPrefectureChange={() => {}}
+      onCityChange={(v) => {
+        setCity(v);
+        onCityChange(v);
+      }}
+    />
+  );
+}
 
 describe("LocationSelector", () => {
   it("都道府県セレクトに47都道府県が並ぶ", () => {
@@ -9,7 +26,6 @@ describe("LocationSelector", () => {
       <LocationSelector
         prefecture=""
         city=""
-        cities={[]}
         onPrefectureChange={() => {}}
         onCityChange={() => {}}
       />,
@@ -20,26 +36,12 @@ describe("LocationSelector", () => {
     expect(screen.getByRole("option", { name: "東京都" })).toBeInTheDocument();
   });
 
-  it("都道府県未選択のあいだ市区町村セレクトは操作できない", () => {
-    render(
-      <LocationSelector
-        prefecture=""
-        city=""
-        cities={[]}
-        onPrefectureChange={() => {}}
-        onCityChange={() => {}}
-      />,
-    );
-    expect(screen.getByLabelText("市区町村")).toBeDisabled();
-  });
-
   it("都道府県を選ぶと onPrefectureChange が選択値で呼ばれる", async () => {
     const onPrefectureChange = vi.fn();
     render(
       <LocationSelector
         prefecture=""
         city=""
-        cities={[]}
         onPrefectureChange={onPrefectureChange}
         onCityChange={() => {}}
       />,
@@ -48,31 +50,51 @@ describe("LocationSelector", () => {
     expect(onPrefectureChange).toHaveBeenCalledWith("東京都");
   });
 
-  it("市区町村候補が空のときは API 未接続である旨を表示する", () => {
+  it("市区町村は文字列で入力するテキスト欄である", () => {
     render(
       <LocationSelector
         prefecture="東京都"
         city=""
-        cities={[]}
         onPrefectureChange={() => {}}
         onCityChange={() => {}}
       />,
     );
-    expect(screen.getByTestId("city-empty-note")).toBeInTheDocument();
+    const cityInput = screen.getByLabelText("市区町村");
+    expect(cityInput.tagName).toBe("INPUT");
+    expect(cityInput).toHaveAttribute("type", "text");
   });
 
-  it("市区町村候補が渡されれば選択肢として並ぶ", () => {
+  it("都道府県未選択のあいだ市区町村欄は入力できない", () => {
     render(
       <LocationSelector
-        prefecture="東京都"
+        prefecture=""
         city=""
-        cities={["世田谷区", "杉並区"]}
         onPrefectureChange={() => {}}
         onCityChange={() => {}}
       />,
     );
-    const city = screen.getByLabelText("市区町村");
-    expect(city).toBeEnabled();
-    expect(city.querySelectorAll("option")).toHaveLength(3);
+    expect(screen.getByLabelText("市区町村")).toBeDisabled();
+  });
+
+  it("市区町村を入力すると onCityChange が入力値で呼ばれる", async () => {
+    const onCityChange = vi.fn();
+    render(<ControlledCity onCityChange={onCityChange} />);
+    const cityInput = screen.getByLabelText("市区町村");
+    expect(cityInput).toBeEnabled();
+    await userEvent.type(cityInput, "世田谷区");
+    expect(onCityChange).toHaveBeenLastCalledWith("世田谷区");
+    expect(cityInput).toHaveValue("世田谷区");
+  });
+
+  it("渡された市区町村の値が入力欄に表示される", () => {
+    render(
+      <LocationSelector
+        prefecture="東京都"
+        city="杉並区"
+        onPrefectureChange={() => {}}
+        onCityChange={() => {}}
+      />,
+    );
+    expect(screen.getByLabelText("市区町村")).toHaveValue("杉並区");
   });
 });

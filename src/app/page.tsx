@@ -5,7 +5,6 @@ import { AdviceOutput } from "@/components/AdviceOutput";
 import { DetailPanel } from "@/components/DetailPanel";
 import { LocationSelector } from "@/components/LocationSelector";
 import { OutlineNav } from "@/components/OutlineNav";
-import { getCities } from "@/lib/cities";
 import { ADVICE_SECTIONS } from "@/lib/sections";
 import type {
   AdviceResult,
@@ -56,8 +55,7 @@ export default function Page() {
   const [result] = useState<AdviceResult | null>(null);
   const activeId = useActiveSection();
 
-  const cities = getCities(prefecture);
-  const canSubmit = prefecture !== "" && city !== "";
+  const canSubmit = prefecture !== "" && city.trim() !== "";
 
   const handlePrefectureChange = (value: string) => {
     setPrefecture(value);
@@ -88,7 +86,6 @@ export default function Page() {
         <LocationSelector
           prefecture={prefecture}
           city={city}
-          cities={cities}
           onPrefectureChange={handlePrefectureChange}
           onCityChange={setCity}
         />
@@ -105,7 +102,7 @@ export default function Page() {
           </button>
           {!canSubmit && (
             <p className="text-sm text-slate-500">
-              都道府県と市区町村を選択すると診断できます。
+              都道府県を選び市区町村を入力すると診断できます。
             </p>
           )}
         </div>
