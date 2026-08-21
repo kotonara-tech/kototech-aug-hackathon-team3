@@ -5,6 +5,8 @@ import { AdviceOutput } from "@/components/AdviceOutput";
 import { DetailPanel } from "@/components/DetailPanel";
 import { LocationSelector } from "@/components/LocationSelector";
 import { OutlineNav } from "@/components/OutlineNav";
+import { buildAdviceRequest } from "@/lib/adviceRequest";
+import { postAdvice } from "@/lib/apiClient";
 import { ADVICE_SECTIONS } from "@/lib/sections";
 import type {
   AdviceResult,
@@ -51,11 +53,13 @@ export default function Page() {
   const [prefecture, setPrefecture] = useState("");
   const [city, setCity] = useState("");
   const [detail, setDetail] = useState<PropertyDetail>(EMPTY_DETAIL);
-  // TODO: Python API 接続後、診断結果をここに格納する
-  const [result] = useState<AdviceResult | null>(null);
+  const [result, setResult] = useState<AdviceResult | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const activeId = useActiveSection();
 
-  const canSubmit = prefecture !== "" && city.trim() !== "";
+  const filled = prefecture !== "" && city.trim() !== "";
+  const canSubmit = filled && !sending;
 
   const handlePrefectureChange = (value: string) => {
     setPrefecture(value);
@@ -64,6 +68,19 @@ export default function Page() {
 
   const handleDetailChange = (field: PropertyDetailField, value: string) => {
     setDetail((prev) => ({ ...prev, [field]: value }));
+  };
+
+  /** 入力内容を JSON にまとめて診断 API へ送る */
+  const handleSubmit = async () => {
+    setSending(true);
+    setError(null);
+    try {
+      setResult(await postAdvice(buildAdviceRequest(prefecture, city, detail)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "診断に失敗しました。");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -96,13 +113,23 @@ export default function Page() {
           <button
             type="button"
             disabled={!canSubmit}
+            onClick={handleSubmit}
             className="w-full rounded-2xl bg-emerald-600 px-8 py-4 text-lg font-bold text-white shadow-lg shadow-emerald-200 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none sm:w-auto"
           >
-            この条件で診断する
+            {sending ? "診断中…" : "この条件で診断する"}
           </button>
-          {!canSubmit && (
+          {!filled && (
             <p className="text-sm text-slate-500">
               都道府県を選び市区町村を入力すると診断できます。
+            </p>
+          )}
+          {error && (
+            <p
+              data-testid="submit-error"
+              role="alert"
+              className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700"
+            >
+              {error}
             </p>
           )}
         </div>

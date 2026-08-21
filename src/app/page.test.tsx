@@ -1,7 +1,31 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { postAdvice } from "@/lib/apiClient";
+import type { AdviceResult } from "@/lib/types";
 import Page from "./page";
+
+vi.mock("@/lib/apiClient", () => ({ postAdvice: vi.fn() }));
+
+const postAdviceMock = vi.mocked(postAdvice);
+
+beforeEach(() => {
+  postAdviceMock.mockReset();
+  postAdviceMock.mockResolvedValue({
+    recommendation: "sell",
+    sections: { summary: "売却が有力です。" },
+  });
+});
+
+/** 地域と詳細を埋めて診断ボタンを返す */
+async function fillForm() {
+  const user = userEvent.setup();
+  await user.selectOptions(screen.getByLabelText("都道府県"), "京都府");
+  await user.type(screen.getByLabelText("市区町村"), "京都市中京区");
+  await user.click(screen.getByRole("button", { name: /詳細入力/ }));
+  await user.type(screen.getByLabelText("坪数"), "35");
+  return { user, submit: screen.getByRole("button", { name: /診断する/ }) };
+}
 
 describe("空き家アドバイス画面", () => {
   it("地域選択・詳細入力・出力欄・目次が1画面に揃う", () => {
@@ -33,5 +57,53 @@ describe("空き家アドバイス画面", () => {
     await userEvent.selectOptions(screen.getByLabelText("都道府県"), "京都府");
     await userEvent.type(screen.getByLabelText("市区町村"), "京都市中京区");
     expect(screen.getByRole("button", { name: /診断する/ })).toBeEnabled();
+  });
+
+  it("診断ボタンを押すと入力内容が JSON 形式で API に送信される", async () => {
+    render(<Page />);
+    const { user, submit } = await fillForm();
+    await user.click(submit);
+
+    await waitFor(() => expect(postAdviceMock).toHaveBeenCalledTimes(1));
+    expect(postAdviceMock).toHaveBeenCalledWith({
+      prefecture: "京都府",
+      city: "京都市中京区",
+      detail: { tsubo: 35 },
+    });
+  });
+
+  it("送信中は診断ボタンを押せない", async () => {
+    let release: (value: AdviceResult) => void = () => {};
+    postAdviceMock.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    render(<Page />);
+    const { user, submit } = await fillForm();
+    await user.click(submit);
+
+    await waitFor(() => expect(submit).toBeDisabled());
+    expect(screen.getByRole("button", { name: /診断中/ })).toBeInTheDocument();
+    release({ recommendation: "sell", sections: {} });
+  });
+
+  it("診断結果を受け取ると出力欄に反映される", async () => {
+    render(<Page />);
+    const { user, submit } = await fillForm();
+    await user.click(submit);
+
+    expect(await screen.findByText("売却が有力です。")).toBeInTheDocument();
+  });
+
+  it("送信に失敗するとエラーメッセージを表示する", async () => {
+    postAdviceMock.mockRejectedValue(new Error("APIに接続できません"));
+    render(<Page />);
+    const { user, submit } = await fillForm();
+    await user.click(submit);
+
+    const error = await screen.findByTestId("submit-error");
+    expect(error).toHaveTextContent("APIに接続できません");
+    expect(submit).toBeEnabled();
   });
 });

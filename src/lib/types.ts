@@ -23,3 +23,26 @@ export type AdviceResult = {
   /** セクション id をキーにした本文 */
   sections: Record<string, string>;
 };
+
+/** API へ送る詳細項目。未入力の項目はキーごと省く。Python 側に合わせて snake_case。 */
+export type AdviceRequestDetail = {
+  /** 坪数 */
+  tsubo?: number;
+  /** 築年数（年） */
+  built_years?: number;
+  /** 造り */
+  structure?: string;
+  /** 種別 */
+  property_type?: string;
+  /** 階層 */
+  floors?: string;
+  /** 駐車場の有無 */
+  parking?: string;
+};
+
+/** API へ JSON で送るリクエスト本体。 */
+export type AdviceRequest = {
+  prefecture: string;
+  city: string;
+  detail: AdviceRequestDetail;
+};
