@@ -265,7 +265,7 @@ ${checklist}
 }
 
 /** オープンデータの取得状況を、そのまま画面に出せる形にまとめる */
-function dataSourceStatus(area: AreaStats | null): DataSourceStatus {
+export function buildDataSourceStatus(area: AreaStats | null): DataSourceStatus {
   if (!area) {
     return {
       available: false,
@@ -295,10 +295,14 @@ function dataSourceStatus(area: AreaStats | null): DataSourceStatus {
   };
 }
 
-/** 入力とエリアのオープンデータから診断レポートを組み立てる */
+/**
+ * 入力とエリアのオープンデータから、ルールベースで診断レポートを組み立てる。
+ * Gemini を使えないとき（キー未設定・生成失敗）のフォールバックとして使う。
+ */
 export function buildReport(
   request: AdviceRequest,
   area: AreaStats | null,
+  fallbackNote?: string,
 ): AdviceResult {
   const { recommendation, reasons } = scoreOptions(request.detail, area);
 
@@ -314,6 +318,11 @@ export function buildReport(
       risk: riskSection(request, area),
       next: nextSection(recommendation),
     },
-    dataSource: dataSourceStatus(area),
+    dataSource: buildDataSourceStatus(area),
+    engine: {
+      kind: "rule-based",
+      model: null,
+      note: fallbackNote ?? null,
+    },
   };
 }

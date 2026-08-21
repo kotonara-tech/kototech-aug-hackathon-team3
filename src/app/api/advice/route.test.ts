@@ -51,6 +51,47 @@ function dataResponse(values: [string, string][]) {
   });
 }
 
+/** Gemini が正しい形の JSON を返した状態 */
+function geminiResponse(recommendation = "sell") {
+  const sections = Object.fromEntries(
+    ["summary", "sell", "rent", "hold", "market", "cost", "risk", "next"].map(
+      (id) => [id, `${id} の本文`],
+    ),
+  );
+  return Response.json({
+    candidates: [
+      {
+        content: {
+          parts: [
+            {
+              text: JSON.stringify({
+                recommendation,
+                reasons: ["築年数が古いため。"],
+                sections,
+              }),
+            },
+          ],
+        },
+      },
+    ],
+  });
+}
+
+/** 統計は取れて、Gemini も応答する状態 */
+function stubAll(gemini: () => Response) {
+  const mock = vi.fn((url: string, init?: RequestInit) => {
+    void init;
+    if (url.includes("generativelanguage")) return Promise.resolve(gemini());
+    return Promise.resolve(
+      url.includes("getRegionInfo")
+        ? regionResponse([{ code: "13112", name: "世田谷区" }])
+        : dataResponse([["2023FY00", "10.88"]]),
+    );
+  });
+  vi.stubGlobal("fetch", mock);
+  return mock;
+}
+
 /** 世田谷区が引けて、指標も返る状態を作る */
 function stubOpenData() {
   const mock = vi.fn((url: string, init?: RequestInit) => {
@@ -172,5 +213,91 @@ describe("POST /api/advice", () => {
     );
     expect(res.status).toBe(200);
     expect((await res.json()).recommendation).toBe("hold");
+  });
+
+  it("Gemini が応答すればその判定を返す", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "k");
+    vi.stubEnv("GEMINI_MODEL", "");
+    stubAll(() => geminiResponse("rent"));
+
+    const body = await (await POST(postRequest())).json();
+
+    expect(body.recommendation).toBe("rent");
+    expect(body.engine).toEqual({
+      kind: "gemini",
+      model: "gemini-3.1-flash-lite",
+      note: null,
+    });
+    expect(body.sections.summary).toContain("築年数が古いため。");
+  });
+
+  it("Gemini には統計と入力を載せたプロンプトを送る", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "k");
+    const mock = stubAll(() => geminiResponse());
+    await POST(postRequest());
+
+    const call = mock.mock.calls.find((c) =>
+      c[0].includes("generativelanguage"),
+    );
+    const prompt = JSON.parse(String(call?.[1]?.body)).contents[0].parts[0].text;
+    expect(prompt).toContain("世田谷区");
+    expect(prompt).toContain("築45年");
+    expect(prompt).toContain("空き家率");
+  });
+
+  it("Gemini が失敗したらルールベースへフォールバックする", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "k");
+    stubAll(() => Response.json({ error: { message: "quota" } }, { status: 429 }));
+
+    const res = await POST(postRequest());
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.engine.kind).toBe("rule-based");
+    expect(body.engine.note).toContain("Gemini");
+    expect(body.recommendation).toBe("sell");
+  });
+
+  it("Gemini の応答が壊れていてもフォールバックする", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "k");
+    stubAll(() =>
+      Response.json({
+        candidates: [{ content: { parts: [{ text: "{\"recommendation\":\"sell\"}" }] } }],
+      }),
+    );
+
+    const body = await (await POST(postRequest())).json();
+    expect(body.engine.kind).toBe("rule-based");
+  });
+
+  it("GEMINI_API_KEY が未設定なら Gemini を呼ばずルールベースで返す", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const mock = stubAll(() => geminiResponse());
+
+    const body = await (await POST(postRequest())).json();
+
+    expect(
+      mock.mock.calls.some((c) => c[0].includes("generativelanguage")),
+    ).toBe(false);
+    expect(body.engine.kind).toBe("rule-based");
+    expect(body.engine.note).toContain("GEMINI_API_KEY");
+  });
+
+  it("統計が取れなくても Gemini の判定は返す", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "k");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url.includes("generativelanguage")
+          ? Promise.resolve(geminiResponse("hold"))
+          : Promise.reject(new Error("offline")),
+      ),
+    );
+
+    const body = await (await POST(postRequest())).json();
+
+    expect(body.engine.kind).toBe("gemini");
+    expect(body.recommendation).toBe("hold");
+    expect(body.dataSource.available).toBe(false);
   });
 });

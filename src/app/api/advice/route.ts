@@ -1,13 +1,15 @@
 /**
  * 空き家診断 API。
  *
- * 画面から受け取った入力に、統計ダッシュボード（総務省統計局）の
- * オープンデータを重ねて、8 セクションの診断レポートを返す。
+ * 1. 統計ダッシュボード（総務省統計局）から市区町村の公的統計を取る
+ * 2. 入力と統計をプロンプトにまとめ、Gemini に判定とレポート生成をさせる
+ * 3. Gemini を使えない／応答が不正なときは、ルールベース判定へフォールバックする
  *
- * 統計ダッシュボード API は利用登録が不要なので、API キーの設定なしで動く。
- * 地域を照合できない・通信に失敗した場合も、入力だけで判定したレポートを返し、
- * 取得状況は dataSource に載せて画面に出す。数字の捏造はしない。
+ * どちらで診断したかは engine に載せて画面に出す。
+ * 統計が取れなかった場合も数字の捏造はせず、取得状況を dataSource で明示する。
  */
+import { toAdviceResult } from "@/lib/advice/geminiReport";
+import { ADVICE_RESPONSE_SCHEMA, buildPrompt } from "@/lib/advice/prompt";
 import { buildReport } from "@/lib/advice/report";
 import {
   buildAreaStats,
@@ -16,6 +18,7 @@ import {
 } from "@/lib/areaStats";
 import type { AreaStats } from "@/lib/areaStats";
 import { fetchSeries, findRegion } from "@/lib/estat";
+import { generateJson, isConfigured, modelName } from "@/lib/gemini";
 import { toPrefectureCode } from "@/lib/prefectureCode";
 import type { AdviceRequest, AdviceRequestDetail } from "@/lib/types";
 
@@ -100,5 +103,28 @@ export async function POST(httpRequest: Request) {
 
   const area = await loadAreaStats(parsed.prefectureCode, parsed.request.city);
 
-  return Response.json(buildReport(parsed.request, area));
+  if (!isConfigured()) {
+    return Response.json(
+      buildReport(
+        parsed.request,
+        area,
+        "GEMINI_API_KEY が未設定のため、ルールベースで判定しました。",
+      ),
+    );
+  }
+
+  const raw = await generateJson(
+    buildPrompt(parsed.request, area),
+    ADVICE_RESPONSE_SCHEMA,
+  );
+  const generated = toAdviceResult(raw, area, modelName());
+  if (generated) return Response.json(generated);
+
+  return Response.json(
+    buildReport(
+      parsed.request,
+      area,
+      "Gemini の応答を受け取れなかったため、ルールベースで判定しました。",
+    ),
+  );
 }

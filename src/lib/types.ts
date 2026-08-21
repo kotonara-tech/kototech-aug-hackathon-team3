@@ -40,6 +40,15 @@ export type DataSourceStatus = {
   note: string | null;
 };
 
+/** どの仕組みで診断したか。画面に表示する */
+export type AnalysisEngine = {
+  kind: "gemini" | "rule-based";
+  /** 使った生成モデル名。ルールベースのときは null */
+  model: string | null;
+  /** フォールバックした理由など */
+  note: string | null;
+};
+
 /** 診断結果。 */
 export type AdviceResult = {
   /** 推奨アクション（売却 / 賃貸 / 保持） */
@@ -48,6 +57,8 @@ export type AdviceResult = {
   sections: Record<string, string>;
   /** オープンデータの取得状況 */
   dataSource: DataSourceStatus;
+  /** 診断に使った仕組み */
+  engine: AnalysisEngine;
 };
 
 /** API へ送る詳細項目。未入力の項目はキーごと省く。Python 側に合わせて snake_case。 */

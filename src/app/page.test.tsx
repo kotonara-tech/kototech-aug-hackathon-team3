@@ -23,6 +23,7 @@ beforeEach(() => {
       ],
       note: null,
     },
+    engine: { kind: "gemini", model: "gemini-3.1-flash-lite", note: null },
   });
 });
 
@@ -104,6 +105,7 @@ describe("空き家アドバイス画面", () => {
         indicators: [],
         note: null,
       },
+    engine: { kind: "gemini", model: "gemini-3.1-flash-lite", note: null },
     });
   });
 
@@ -153,6 +155,7 @@ describe("空き家アドバイス画面", () => {
         indicators: [],
         note: "市区町村名を照合できませんでした。",
       },
+    engine: { kind: "gemini", model: "gemini-3.1-flash-lite", note: null },
     });
     render(<Page />);
     const { user, submit } = await fillForm();
@@ -161,5 +164,59 @@ describe("空き家アドバイス画面", () => {
     const badge = await screen.findByTestId("data-source");
     expect(badge).toHaveAttribute("data-available", "false");
     expect(badge).toHaveTextContent("取得できませんでした");
+  });
+
+  it("ヘッダーから判定基準のヘルプページへ行ける", () => {
+    render(<Page />);
+    expect(screen.getByRole("link", { name: "判定基準" })).toHaveAttribute(
+      "href",
+      "/help",
+    );
+  });
+
+  it("診断前は診断に使った仕組みを表示しない", () => {
+    render(<Page />);
+    expect(screen.queryByTestId("engine")).not.toBeInTheDocument();
+  });
+
+  it("診断するとどの仕組みで判定したかを表示する", async () => {
+    render(<Page />);
+    const { user, submit } = await fillForm();
+    await user.click(submit);
+
+    const engine = await screen.findByTestId("engine");
+    expect(engine).toHaveAttribute("data-kind", "gemini");
+    expect(engine).toHaveTextContent("gemini-3.1-flash-lite");
+  });
+
+  it("診断前は判定バナーを表示しない", () => {
+    render(<Page />);
+    expect(
+      screen.queryByTestId("recommendation-banner"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("診断すると結果欄の冒頭に判定を大きく表示する", async () => {
+    render(<Page />);
+    const { user, submit } = await fillForm();
+    await user.click(submit);
+
+    const banner = await screen.findByTestId("recommendation-banner");
+    expect(banner).toHaveAttribute("data-recommendation", "sell");
+    expect(banner).toHaveTextContent("売却");
+  });
+
+  it("判定バナーは診断の仕組みや本文より前に置く", async () => {
+    render(<Page />);
+    const { user, submit } = await fillForm();
+    await user.click(submit);
+
+    const banner = await screen.findByTestId("recommendation-banner");
+    const engine = screen.getByTestId("engine");
+    const output = screen.getByTestId("advice-output");
+
+    // DOCUMENT_POSITION_FOLLOWING = 4（banner より後ろにある）
+    expect(banner.compareDocumentPosition(engine) & 4).toBeTruthy();
+    expect(banner.compareDocumentPosition(output) & 4).toBeTruthy();
   });
 });

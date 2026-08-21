@@ -20,6 +20,7 @@ const RESULT: AdviceResult = {
     ],
     note: null,
   },
+  engine: { kind: "gemini", model: "gemini-3.1-flash-lite", note: null },
 };
 
 function mockFetch(response: Response) {

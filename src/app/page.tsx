@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdviceOutput } from "@/components/AdviceOutput";
 import { DataSourceBadge } from "@/components/DataSourceBadge";
 import { DetailPanel } from "@/components/DetailPanel";
+import { EngineBadge } from "@/components/EngineBadge";
+import { RecommendationBanner } from "@/components/RecommendationBanner";
 import { LocationSelector } from "@/components/LocationSelector";
 import { OutlineNav } from "@/components/OutlineNav";
 import { buildAdviceRequest } from "@/lib/adviceRequest";
@@ -97,6 +100,12 @@ export default function Page() {
               売却・賃貸・保持——あなたの空き家に合った出口を診断します
             </p>
           </div>
+          <Link
+            href="/help"
+            className="ml-auto rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 transition hover:border-emerald-300 hover:text-emerald-700"
+          >
+            判定基準
+          </Link>
         </div>
       </header>
 
@@ -137,6 +146,8 @@ export default function Page() {
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
           <div className="order-last space-y-6 lg:order-none">
+            <RecommendationBanner recommendation={result?.recommendation ?? null} />
+            <EngineBadge engine={result?.engine ?? null} />
             <DataSourceBadge status={result?.dataSource ?? null} />
             <AdviceOutput result={result} />
           </div>
