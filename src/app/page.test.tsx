@@ -124,4 +124,22 @@ describe("空き家アドバイス画面", () => {
     expect(error).toHaveTextContent("APIに接続できません");
     expect(submit).toBeEnabled();
   });
+
+  it("API に接続できないときは結果欄を空データで表示する", async () => {
+    postAdviceMock.mockRejectedValue(new Error("APIに接続できません"));
+    render(<Page />);
+    const { user, submit } = await fillForm();
+    await user.click(submit);
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "—" }),
+    ).toBeInTheDocument();
+    for (const name of ["売却", "賃貸", "保持"]) {
+      expect(screen.getByRole("meter", { name })).toHaveAttribute(
+        "aria-valuenow",
+        "0",
+      );
+    }
+    expect(screen.getByTestId("usage-empty")).toBeInTheDocument();
+  });
 });

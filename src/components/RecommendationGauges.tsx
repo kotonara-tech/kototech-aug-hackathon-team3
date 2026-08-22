@@ -8,8 +8,8 @@ import type { Recommendation, RecommendationScores } from "@/lib/types";
 type Props = {
   /** 選択肢ごとのおすすめ度（0〜100） */
   scores: RecommendationScores;
-  /** 推奨された選択肢。ゲージを強調する */
-  recommendation: Recommendation;
+  /** 推奨された選択肢。ゲージを強調する。null なら強調しない */
+  recommendation: Recommendation | null;
 };
 
 export function RecommendationGauges({ scores, recommendation }: Props) {

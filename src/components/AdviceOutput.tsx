@@ -27,11 +27,19 @@ export function AdviceOutput({ result }: Props) {
           <p className="text-center text-sm font-bold tracking-widest text-slate-400">
             診断結果
           </p>
-          <h2 className="mt-3 text-center text-5xl font-bold text-emerald-600 sm:text-6xl">
-            {RECOMMENDATION_LABELS[result.recommendation]}
+          <h2
+            className={`mt-3 text-center text-5xl font-bold sm:text-6xl ${
+              result.recommendation ? "text-emerald-600" : "text-slate-300"
+            }`}
+          >
+            {result.recommendation
+              ? RECOMMENDATION_LABELS[result.recommendation]
+              : "—"}
           </h2>
           <p className="mt-3 text-center text-slate-600">
-            この空き家におすすめの選択肢です。
+            {result.recommendation
+              ? "この空き家におすすめの選択肢です。"
+              : "診断結果を取得できませんでした。"}
           </p>
           <div className="mt-8 border-t border-slate-200 pt-8">
             <p className="mb-4 text-sm font-bold tracking-widest text-slate-400">
@@ -43,9 +51,18 @@ export function AdviceOutput({ result }: Props) {
             />
           </div>
 
-          <p className="mt-8 border-t border-slate-200 pt-8 leading-relaxed whitespace-pre-wrap text-slate-800">
-            {result.usage}
-          </p>
+          {result.usage ? (
+            <p className="mt-8 border-t border-slate-200 pt-8 leading-relaxed whitespace-pre-wrap text-slate-800">
+              {result.usage}
+            </p>
+          ) : (
+            <p
+              data-testid="usage-empty"
+              className="mt-8 border-t border-slate-200 pt-8 text-slate-400"
+            >
+              活用方法の情報はまだありません。
+            </p>
+          )}
         </article>
       ) : (
         <Placeholder />

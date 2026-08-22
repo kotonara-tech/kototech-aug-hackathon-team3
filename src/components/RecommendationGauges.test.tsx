@@ -66,3 +66,20 @@ describe("RecommendationGauges", () => {
     );
   });
 });
+
+describe("RecommendationGauges（推奨なし）", () => {
+  it("recommendation が null ならどのゲージも強調しない", () => {
+    render(
+      <RecommendationGauges
+        scores={{ sell: 0, rent: 0, hold: 0 }}
+        recommendation={null}
+      />,
+    );
+    for (const key of ["sell", "rent", "hold"]) {
+      expect(screen.getByTestId(`gauge-row-${key}`)).toHaveAttribute(
+        "data-recommended",
+        "false",
+      );
+    }
+  });
+});

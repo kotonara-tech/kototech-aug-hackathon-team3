@@ -5,6 +5,7 @@ import { AdviceOutput } from "@/components/AdviceOutput";
 import { DetailPanel } from "@/components/DetailPanel";
 import { LocationSelector } from "@/components/LocationSelector";
 import { buildAdviceRequest } from "@/lib/adviceRequest";
+import { EMPTY_ADVICE_RESULT } from "@/lib/advice";
 import { postAdvice } from "@/lib/apiClient";
 import type {
   AdviceResult,
@@ -49,6 +50,8 @@ export default function Page() {
       setResult(await postAdvice(buildAdviceRequest(prefecture, city, detail)));
     } catch (e) {
       setError(e instanceof Error ? e.message : "診断に失敗しました。");
+      // 画面を空白にせず、結果欄は空データで出す
+      setResult(EMPTY_ADVICE_RESULT);
     } finally {
       setSending(false);
     }

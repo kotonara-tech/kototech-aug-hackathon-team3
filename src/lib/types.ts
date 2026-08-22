@@ -24,8 +24,8 @@ export type RecommendationScores = Record<Recommendation, number>;
 
 /** 診断結果。外部の診断 API から受け取る。 */
 export type AdviceResult = {
-  /** 推奨アクション */
-  recommendation: Recommendation;
+  /** 推奨アクション。結果を得られなかったときは null */
+  recommendation: Recommendation | null;
   /** その選択肢を取ったうえで、どう活用するかの説明文 */
   usage: string;
   /** 売却・賃貸・保持それぞれのおすすめ度 */
