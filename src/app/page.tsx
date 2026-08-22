@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AdviceOutput } from "@/components/AdviceOutput";
 import { DetailPanel } from "@/components/DetailPanel";
 import { LocationSelector } from "@/components/LocationSelector";
-import { OutlineNav } from "@/components/OutlineNav";
 import { buildAdviceRequest } from "@/lib/adviceRequest";
 import { postAdvice } from "@/lib/apiClient";
-import { ADVICE_SECTIONS } from "@/lib/sections";
 import type {
   AdviceResult,
   PropertyDetail,
@@ -23,32 +21,6 @@ const EMPTY_DETAIL: PropertyDetail = {
   parking: "",
 };
 
-/** 表示中のセクションを追跡し、目次の現在地を返す */
-function useActiveSection(): string {
-  const [activeId, setActiveId] = useState(ADVICE_SECTIONS[0].id);
-
-  useEffect(() => {
-    const elements = ADVICE_SECTIONS.map((s) =>
-      document.getElementById(s.id),
-    ).filter((el): el is HTMLElement => el !== null);
-    if (elements.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length > 0) setActiveId(visible[0].target.id);
-      },
-      { rootMargin: "-96px 0px -70% 0px", threshold: 0 },
-    );
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, []);
-
-  return activeId;
-}
-
 export default function Page() {
   const [prefecture, setPrefecture] = useState("");
   const [city, setCity] = useState("");
@@ -56,7 +28,6 @@ export default function Page() {
   const [result, setResult] = useState<AdviceResult | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const activeId = useActiveSection();
 
   const filled = prefecture !== "" && city.trim() !== "";
   const canSubmit = filled && !sending;
@@ -134,17 +105,7 @@ export default function Page() {
           )}
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
-          <div className="order-last lg:order-none">
-            <AdviceOutput result={result} />
-          </div>
-
-          <aside className="order-first lg:order-none">
-            <div className="lg:sticky lg:top-24">
-              <OutlineNav activeId={activeId} />
-            </div>
-          </aside>
-        </div>
+        <AdviceOutput result={result} />
       </main>
 
       <footer className="border-t border-slate-200 bg-white py-8 text-center text-sm text-slate-500">

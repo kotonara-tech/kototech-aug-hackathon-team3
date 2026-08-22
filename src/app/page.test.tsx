@@ -13,7 +13,7 @@ beforeEach(() => {
   postAdviceMock.mockReset();
   postAdviceMock.mockResolvedValue({
     recommendation: "sell",
-    sections: { summary: "売却が有力です。" },
+    usage: "売却して現金化し、解体費用に充てる活用が見込めます。",
   });
 });
 
@@ -28,12 +28,16 @@ async function fillForm() {
 }
 
 describe("空き家アドバイス画面", () => {
-  it("地域選択・詳細入力・出力欄・目次が1画面に揃う", () => {
+  it("地域選択・詳細入力・出力欄が1画面に揃う", () => {
     render(<Page />);
     expect(screen.getByLabelText("都道府県")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /詳細入力/ })).toBeInTheDocument();
     expect(screen.getByTestId("advice-output")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "目次" })).toBeInTheDocument();
+  });
+
+  it("結果画面に目次は置かない", () => {
+    render(<Page />);
+    expect(screen.queryByRole("navigation", { name: "目次" })).toBeNull();
   });
 
   it("都道府県を選ぶと市区町村を文字列で入力できるようになる", async () => {
@@ -85,7 +89,7 @@ describe("空き家アドバイス画面", () => {
 
     await waitFor(() => expect(submit).toBeDisabled());
     expect(screen.getByRole("button", { name: /診断中/ })).toBeInTheDocument();
-    release({ recommendation: "sell", sections: {} });
+    release({ recommendation: "sell", usage: "活用文" });
   });
 
   it("診断結果を受け取ると出力欄に反映される", async () => {
@@ -93,7 +97,12 @@ describe("空き家アドバイス画面", () => {
     const { user, submit } = await fillForm();
     await user.click(submit);
 
-    expect(await screen.findByText("売却が有力です。")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "売却" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("売却して現金化し、解体費用に充てる活用が見込めます。"),
+    ).toBeInTheDocument();
   });
 
   it("送信に失敗するとエラーメッセージを表示する", async () => {

@@ -16,12 +16,15 @@ export type PropertyDetail = {
 
 export type PropertyDetailField = keyof PropertyDetail;
 
-/** 診断結果。バックエンド（Python API）実装後に本体が入る。 */
+/** 推奨アクション（売却 / 賃貸 / 保持） */
+export type Recommendation = "sell" | "rent" | "hold";
+
+/** 診断結果。外部の診断 API から受け取る。 */
 export type AdviceResult = {
-  /** 推奨アクション（売却 / 賃貸 / 保持） */
-  recommendation: "sell" | "rent" | "hold";
-  /** セクション id をキーにした本文 */
-  sections: Record<string, string>;
+  /** 推奨アクション */
+  recommendation: Recommendation;
+  /** その選択肢を取ったうえで、どう活用するかの説明文 */
+  usage: string;
 };
 
 /** API へ送る詳細項目。未入力の項目はキーごと省く。Python 側に合わせて snake_case。 */

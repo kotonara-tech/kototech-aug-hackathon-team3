@@ -10,7 +10,7 @@ const REQUEST: AdviceRequest = {
 
 const RESULT: AdviceResult = {
   recommendation: "sell",
-  sections: { summary: "売却が有力です。" },
+  usage: "売却して現金化する活用が見込めます。",
 };
 
 function mockFetch(response: Response) {
