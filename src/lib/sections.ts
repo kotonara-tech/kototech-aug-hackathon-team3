@@ -29,6 +29,11 @@ export const ADVICE_SECTIONS: AdviceSection[] = [
     lead: "保有し続ける場合の維持費と、将来の出口戦略。",
   },
   {
+    id: "usecase",
+    title: "活用例",
+    lead: "同じような条件の空き家が、実際にどう活かされたかの事例。",
+  },
+  {
     id: "market",
     title: "エリアの相場と動向",
     lead: "選択した市区町村の取引事例、人口動態、需要の傾向。",
