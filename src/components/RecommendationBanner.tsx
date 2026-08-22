@@ -1,23 +1,23 @@
 import type { AdviceResult } from "@/lib/types";
 
 type Recommendation = AdviceResult["recommendation"];
+type Breakdown = NonNullable<AdviceResult["breakdown"]>;
 
 type Props = {
-  /** 診断前は null */
   recommendation: Recommendation | null;
+  breakdown?: Breakdown | null;
 };
 
 const OPTIONS: {
   key: Recommendation;
   label: string;
   lead: string;
-  /** 選択時の配色 */
   theme: { ring: string; chip: string; text: string; glow: string };
 }[] = [
   {
     key: "sell",
     label: "売却",
-    lead: "現金化して、維持の負担を手放すのがもっとも合理的です。",
+    lead: "現金化を優先して、負担を早めに切り替えるのが向いています。",
     theme: {
       ring: "border-emerald-300 bg-gradient-to-br from-emerald-50 to-white",
       chip: "bg-emerald-600",
@@ -28,7 +28,7 @@ const OPTIONS: {
   {
     key: "rent",
     label: "賃貸",
-    lead: "貸して収入を得ながら、資産として持ち続ける道が有力です。",
+    lead: "手元に残しつつ、収益化を狙うならこの選択肢が有力です。",
     theme: {
       ring: "border-sky-300 bg-gradient-to-br from-sky-50 to-white",
       chip: "bg-sky-600",
@@ -39,7 +39,7 @@ const OPTIONS: {
   {
     key: "hold",
     label: "保持",
-    lead: "いま動くより、まず情報を集めて判断の材料を増やす段階です。",
+    lead: "急がず、情報を集めてから次の一手を決めたいときに向いています。",
     theme: {
       ring: "border-amber-300 bg-gradient-to-br from-amber-50 to-white",
       chip: "bg-amber-600",
@@ -49,8 +49,13 @@ const OPTIONS: {
   },
 ];
 
-/** 診断結果の「売却 / 賃貸 / 保持」を結果欄の冒頭に大きく出す */
-export function RecommendationBanner({ recommendation }: Props) {
+const GAUGE_OPTIONS = [
+  { key: "sell", label: "売却", tone: "from-emerald-400 to-emerald-600" },
+  { key: "rent", label: "賃貸", tone: "from-sky-400 to-sky-600" },
+  { key: "hold", label: "保持", tone: "from-amber-400 to-amber-600" },
+] as const;
+
+export function RecommendationBanner({ recommendation, breakdown }: Props) {
   if (!recommendation) return null;
 
   const selected =
@@ -79,9 +84,44 @@ export function RecommendationBanner({ recommendation }: Props) {
         </span>
       </h2>
 
+      {breakdown && (
+        <div className="mt-4 rounded-2xl border border-white/70 bg-white/85 p-4 shadow-sm backdrop-blur">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-sm font-bold text-slate-700">おすすめ度</p>
+            <p className="text-xs font-bold text-slate-500">合計 100%</p>
+          </div>
+          <div className="space-y-3">
+            {GAUGE_OPTIONS.map((option) => {
+              const value = breakdown[option.key];
+              return (
+                <div key={option.key} className="space-y-1">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-bold text-slate-800">{option.label}</span>
+                    <span className="font-black tabular-nums text-slate-700">
+                      {value}%
+                    </span>
+                  </div>
+                  <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200">
+                    <div
+                      className={`h-full rounded-full bg-gradient-to-r ${option.tone}`}
+                      style={{ width: `${value}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <p className="mt-4 text-xs text-slate-500">
+        活用例: 一番高い選択肢を主軸にしつつ、2番手との差が小さいときは並行検討も有効です。
+        売却なら査定、賃貸なら修繕費と想定賃料、保持なら固定費の見直しから始めると次の一手が決めやすくなります。
+      </p>
+
       <p
         data-testid="recommendation-lead"
-        className="mt-3 text-slate-600 sm:text-lg"
+        className="mt-4 text-slate-600 sm:text-lg"
       >
         {selected.lead}
       </p>
@@ -108,7 +148,7 @@ export function RecommendationBanner({ recommendation }: Props) {
                   isSelected ? "text-white/80" : "text-slate-400"
                 }`}
               >
-                {isSelected ? "これ" : "—"}
+                {isSelected ? "これ" : "."}
               </span>
             </li>
           );
@@ -116,14 +156,14 @@ export function RecommendationBanner({ recommendation }: Props) {
       </ul>
 
       <p className="mt-4 text-xs text-slate-500">
-        判断の根拠は下の「総合診断」に、判定の仕組みは
+        診断結果は目安です。詳細は
         <a
           href="/help"
           className="mx-1 font-bold text-emerald-700 underline underline-offset-2"
         >
-          判定基準のページ
+          解説ページ
         </a>
-        に載せています。
+        もご確認ください。
       </p>
     </section>
   );

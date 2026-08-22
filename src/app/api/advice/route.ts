@@ -9,6 +9,7 @@
  * 統計が取れなかった場合も数字の捏造はせず、取得状況を dataSource で明示する。
  */
 import { toAdviceResult } from "@/lib/advice/geminiReport";
+import { buildRecommendationBreakdown } from "@/lib/advice/breakdown";
 import { ADVICE_RESPONSE_SCHEMA, buildPrompt } from "@/lib/advice/prompt";
 import { buildReport } from "@/lib/advice/report";
 import {
@@ -21,6 +22,7 @@ import { fetchSeries, findRegion } from "@/lib/estat";
 import { generateJson, isConfigured, modelName } from "@/lib/gemini";
 import { toPrefectureCode } from "@/lib/prefectureCode";
 import type { AdviceRequest, AdviceRequestDetail } from "@/lib/types";
+import { scoreOptions } from "@/lib/advice/score";
 
 /** 都道府県単位でしか公表されていない指標 */
 const PREFECTURE_SCOPED: (keyof typeof INDICATOR_CODES)[] = ["landPrice"];
@@ -118,7 +120,13 @@ export async function POST(httpRequest: Request) {
     ADVICE_RESPONSE_SCHEMA,
   );
   const generated = toAdviceResult(raw, area, modelName());
-  if (generated) return Response.json(generated);
+  if (generated) {
+    const { scores } = scoreOptions(parsed.request.detail, area);
+    return Response.json({
+      ...generated,
+      breakdown: buildRecommendationBreakdown(scores),
+    });
+  }
 
   return Response.json(
     buildReport(

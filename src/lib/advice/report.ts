@@ -1,5 +1,6 @@
 import { listIndicators, type AreaStats, type Indicator } from "../areaStats";
 import type { AdviceRequest, AdviceResult, DataSourceStatus } from "../types";
+import { buildRecommendationBreakdown } from "./breakdown";
 import { optionOf, type Recommendation } from "./options";
 import { scoreOptions } from "./score";
 import { suggestUtilizations } from "./utilization";
@@ -415,10 +416,11 @@ export function buildReport(
   area: AreaStats | null,
   fallbackNote?: string,
 ): AdviceResult {
-  const { recommendation, reasons } = scoreOptions(request.detail, area);
+  const { recommendation, reasons, scores } = scoreOptions(request.detail, area);
 
   return {
     recommendation,
+    breakdown: buildRecommendationBreakdown(scores),
     sections: {
       summary: summarySection(request, recommendation, reasons),
       sell: sellSection(request, area),

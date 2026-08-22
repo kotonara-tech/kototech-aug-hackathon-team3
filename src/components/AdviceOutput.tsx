@@ -18,7 +18,7 @@ function Placeholder() {
         <div className="h-3 w-6/12 rounded-full bg-slate-200" />
       </div>
       <p className="mt-4 text-sm text-slate-500">
-        診断結果はここに表示されます（API 接続後）。
+        診断結果はここに表示されます。API 取得前のプレースホルダーです。
       </p>
     </div>
   );
@@ -27,16 +27,6 @@ function Placeholder() {
 export function AdviceOutput({ result }: Props) {
   return (
     <div data-testid="advice-output" className="space-y-10">
-      <div className="rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-sm">
-        <p className="text-sm font-bold tracking-widest text-slate-400">
-          STEP 3
-        </p>
-        <h2 className="mt-1 text-2xl font-bold text-slate-900">診断レポート</h2>
-        <p className="mt-1 text-slate-600">
-          右の目次から読みたい項目へ移動できます。
-        </p>
-      </div>
-
       {ADVICE_SECTIONS.map((section, index) => (
         <section
           key={section.id}
@@ -61,7 +51,7 @@ export function AdviceOutput({ result }: Props) {
           <p className="mt-2 mb-4 text-slate-600">{section.lead}</p>
 
           {result?.sections[section.id] ? (
-            <div className="leading-relaxed whitespace-pre-wrap text-slate-800">
+            <div className="whitespace-pre-wrap leading-relaxed text-slate-800">
               {result.sections[section.id]}
             </div>
           ) : (

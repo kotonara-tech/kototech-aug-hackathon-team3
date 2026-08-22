@@ -146,7 +146,10 @@ export default function Page() {
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
           <div className="order-last space-y-6 lg:order-none">
-            <RecommendationBanner recommendation={result?.recommendation ?? null} />
+            <RecommendationBanner
+              recommendation={result?.recommendation ?? null}
+              breakdown={result?.breakdown ?? null}
+            />
             <EngineBadge engine={result?.engine ?? null} />
             <DataSourceBadge status={result?.dataSource ?? null} />
             <AdviceOutput result={result} />

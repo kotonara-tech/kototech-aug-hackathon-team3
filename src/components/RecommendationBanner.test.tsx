@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { RecommendationBanner } from "./RecommendationBanner";
 
 describe("RecommendationBanner", () => {
-  it("診断前（null）は何も表示しない", () => {
+  it("null のときは何も表示しない", () => {
     const { container } = render(<RecommendationBanner recommendation={null} />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("売却の判定を見出しとして大きく出す", () => {
+  it("売却の結果を大きく出す", () => {
     render(<RecommendationBanner recommendation="sell" />);
     const banner = screen.getByTestId("recommendation-banner");
     expect(banner).toHaveAttribute("data-recommendation", "sell");
@@ -29,7 +29,7 @@ describe("RecommendationBanner", () => {
     );
   });
 
-  it("判定ごとに補足の一文が変わる", () => {
+  it("選択中の説明文が切り替わる", () => {
     const { rerender } = render(<RecommendationBanner recommendation="sell" />);
     const sell = screen.getByTestId("recommendation-lead").textContent;
 
@@ -40,7 +40,7 @@ describe("RecommendationBanner", () => {
     expect(sell).not.toBe(rent);
   });
 
-  it("3つの選択肢のうちどれが選ばれたか分かるように並べる", () => {
+  it("3つの選択肢のうち1つだけ選択状態になる", () => {
     render(<RecommendationBanner recommendation="rent" />);
     const options = screen.getAllByTestId("recommendation-option");
     expect(options).toHaveLength(3);
@@ -51,10 +51,14 @@ describe("RecommendationBanner", () => {
     ]);
   });
 
-  it("結果であることが読み上げでも分かる", () => {
-    render(<RecommendationBanner recommendation="hold" />);
-    expect(
-      screen.getByRole("region", { name: "診断結果" }),
-    ).toBeInTheDocument();
+  it("見出しのすぐ下におすすめ度ゲージを出す", () => {
+    render(
+      <RecommendationBanner
+        recommendation="sell"
+        breakdown={{ sell: 50, rent: 30, hold: 20 }}
+      />,
+    );
+    expect(screen.getByText("おすすめ度")).toBeInTheDocument();
+    expect(screen.getByText("合計 100%")).toBeInTheDocument();
   });
 });
