@@ -92,4 +92,74 @@ describe("scoreOptions", () => {
     const input = { built_years: 30, structure: "木造", tsubo: 40 };
     expect(scoreOptions(input, area())).toEqual(scoreOptions(input, area()));
   });
+
+  it("老朽化した建物が、土地も売れない地域にあれば解体を勧める", () => {
+    const s = scoreOptions(
+      { built_years: 70, structure: "木造", property_type: "戸建て" },
+      area({
+        vacancyRate: [{ year: 2023, value: 22 }],
+        landPrice: [{ year: 2024, value: 30000 }],
+      }),
+    );
+    expect(s.recommendation).toBe("demolish");
+  });
+
+  it("同じ築70年でも、土地に値が付く地域なら売却を勧める", () => {
+    const s = scoreOptions(
+      { built_years: 70, structure: "木造", property_type: "戸建て" },
+      area({
+        vacancyRate: [{ year: 2023, value: 22 }],
+        landPrice: [{ year: 2024, value: 300000 }],
+      }),
+    );
+    expect(s.recommendation).toBe("sell");
+  });
+
+  it("人口が少なく地価も安い地域では譲渡スコアが上がる", () => {
+    const tiny = scoreOptions(
+      { built_years: 40 },
+      area({
+        population: [
+          { year: 2020, value: 3000 },
+          { year: 2025, value: 2500 },
+        ],
+        landPrice: [{ year: 2024, value: 20000 }],
+        vacancyRate: [{ year: 2023, value: 25 }],
+      }),
+    );
+    const city = scoreOptions({ built_years: 40 }, area());
+    expect(tiny.scores.transfer).toBeGreaterThan(city.scores.transfer);
+  });
+
+  it("店舗・事務所は活用を勧める", () => {
+    const s = scoreOptions(
+      { built_years: 25, property_type: "店舗・事務所" },
+      area(),
+    );
+    expect(s.recommendation).toBe("utilize");
+  });
+
+  it("空き家率が高く住宅需要が薄い地域では活用スコアが上がる", () => {
+    const thin = scoreOptions(
+      { built_years: 30, property_type: "戸建て" },
+      area({ vacancyRate: [{ year: 2023, value: 20 }] }),
+    );
+    const normal = scoreOptions(
+      { built_years: 30, property_type: "戸建て" },
+      area(),
+    );
+    expect(thin.scores.utilize).toBeGreaterThan(normal.scores.utilize);
+  });
+
+  it("土地のみには活用スコアを付けない（建物がない）", () => {
+    const s = scoreOptions({ property_type: "土地のみ" }, area());
+    expect(s.scores.utilize).toBe(0);
+  });
+
+  it("6つの選択肢すべてにスコアを持つ", () => {
+    const s = scoreOptions({ built_years: 40 }, area());
+    expect(Object.keys(s.scores).sort()).toEqual(
+      ["demolish", "hold", "rent", "sell", "transfer", "utilize"].sort(),
+    );
+  });
 });

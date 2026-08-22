@@ -1,17 +1,10 @@
 import type { AreaStats } from "../areaStats";
 import { ADVICE_SECTIONS } from "../sections";
+import { isRecommendation } from "./options";
 import type { AdviceResult } from "../types";
 import { buildDataSourceStatus } from "./report";
 
-const RECOMMENDATIONS = ["sell", "rent", "hold"] as const;
-
-type Recommendation = (typeof RECOMMENDATIONS)[number];
-
-function isRecommendation(value: unknown): value is Recommendation {
-  return RECOMMENDATIONS.includes(value as Recommendation);
-}
-
-/** 8 セクションがすべて空でない文字列で揃っているか確かめる */
+/** 全セクションが空でない文字列で揃っているか確かめる */
 function readSections(value: unknown): Record<string, string> | null {
   if (typeof value !== "object" || value === null) return null;
   const source = value as Record<string, unknown>;

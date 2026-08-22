@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ADVICE_SECTIONS } from "@/lib/sections";
 import { POST } from "./route";
 
 const PAYLOAD = {
@@ -54,9 +55,7 @@ function dataResponse(values: [string, string][]) {
 /** Gemini が正しい形の JSON を返した状態 */
 function geminiResponse(recommendation = "sell") {
   const sections = Object.fromEntries(
-    ["summary", "sell", "rent", "hold", "market", "cost", "risk", "next"].map(
-      (id) => [id, `${id} の本文`],
-    ),
+    ADVICE_SECTIONS.map((s) => [s.id, `${s.id} の本文`]),
   );
   return Response.json({
     candidates: [

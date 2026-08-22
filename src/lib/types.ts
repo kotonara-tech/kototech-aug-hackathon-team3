@@ -1,3 +1,5 @@
+import type { Recommendation } from "./advice/options";
+
 /** 詳細入力タブの内容。すべて文字列で保持し、API 送信時に数値へ変換する。 */
 export type PropertyDetail = {
   /** 坪数 */
@@ -51,8 +53,8 @@ export type AnalysisEngine = {
 
 /** 診断結果。 */
 export type AdviceResult = {
-  /** 推奨アクション（売却 / 賃貸 / 保持） */
-  recommendation: "sell" | "rent" | "hold";
+  /** 推奨アクション。選択肢の定義は lib/advice/options.ts */
+  recommendation: Recommendation;
   /** セクション id をキーにした本文 */
   sections: Record<string, string>;
   /** オープンデータの取得状況 */

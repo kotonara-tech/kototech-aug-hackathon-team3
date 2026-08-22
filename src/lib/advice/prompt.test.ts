@@ -3,6 +3,8 @@ import { buildAreaStats, type AreaStats } from "../areaStats";
 import { ADVICE_SECTIONS } from "../sections";
 import type { AdviceRequest } from "../types";
 import { JUDGMENT_CRITERIA } from "./criteria";
+import { OPTIONS } from "./options";
+import { UTILIZATIONS } from "./utilization";
 import { ADVICE_RESPONSE_SCHEMA, buildPrompt } from "./prompt";
 
 const REQUEST: AdviceRequest = {
@@ -71,6 +73,23 @@ describe("buildPrompt", () => {
     }
   });
 
+  it("6つの選択肢をすべて提示する", () => {
+    const prompt = buildPrompt(REQUEST, AREA);
+    expect(OPTIONS).toHaveLength(6);
+    for (const o of OPTIONS) {
+      expect(prompt).toContain(`${o.key}（${o.label}）`);
+    }
+  });
+
+  it("活用の用途カタログを渡し、創作を禁じる", () => {
+    const prompt = buildPrompt(REQUEST, AREA);
+    for (const u of UTILIZATIONS) {
+      expect(prompt).toContain(u.name);
+      expect(prompt).toContain(u.initialCost);
+    }
+    expect(prompt).toContain("カタログに無い用途を創作しない");
+  });
+
   it("情報が乏しいときは保持に倒すよう指示する", () => {
     expect(buildPrompt(REQUEST, AREA)).toContain("保持（hold）");
   });
@@ -84,15 +103,13 @@ describe("buildPrompt", () => {
 });
 
 describe("ADVICE_RESPONSE_SCHEMA", () => {
-  it("recommendation を3択に限定する", () => {
-    expect(ADVICE_RESPONSE_SCHEMA.properties.recommendation.enum).toEqual([
-      "sell",
-      "rent",
-      "hold",
-    ]);
+  it("recommendation を6択に限定する", () => {
+    expect(ADVICE_RESPONSE_SCHEMA.properties.recommendation.enum).toEqual(
+      OPTIONS.map((o) => o.key),
+    );
   });
 
-  it("8セクションすべてを必須にする", () => {
+  it("全セクションを必須にする", () => {
     const sections = ADVICE_RESPONSE_SCHEMA.properties.sections;
     for (const section of ADVICE_SECTIONS) {
       expect(sections.properties).toHaveProperty(section.id);

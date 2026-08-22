@@ -2,14 +2,16 @@ import { listIndicators, type AreaStats } from "../areaStats";
 import { ADVICE_SECTIONS } from "../sections";
 import type { AdviceRequest } from "../types";
 import { FALLBACK_POLICY, JUDGMENT_CRITERIA } from "./criteria";
+import { OPTIONS, RECOMMENDATIONS } from "./options";
+import { UTILIZATIONS } from "./utilization";
 
-/** Gemini に返させる JSON の形。8 セクションすべてを必須にする */
+/** Gemini に返させる JSON の形。全セクションを必須にする */
 export const ADVICE_RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
     recommendation: {
       type: "STRING",
-      enum: ["sell", "rent", "hold"] as string[],
+      enum: [...RECOMMENDATIONS] as string[],
     },
     reasons: {
       type: "ARRAY",
@@ -91,6 +93,22 @@ function criteriaBlock(): string {
   }).join("\n\n");
 }
 
+function optionsBlock(): string {
+  return OPTIONS.map(
+    (o) => `- ${o.key}（${o.label}）：${o.summary}。${o.when}`,
+  ).join("\n");
+}
+
+function utilizationBlock(): string {
+  return UTILIZATIONS.map(
+    (u) => `- ${u.name}：${u.summary}
+    手続き：${u.permits.join(" / ")}
+    初期費用：${u.initialCost}
+    収入：${u.revenue}
+    注意：${u.caution}`,
+  ).join("\n");
+}
+
 function sectionsBlock(): string {
   return ADVICE_SECTIONS.map(
     (s) => `- ${s.id}（${s.title}）：${s.lead}`,
@@ -103,7 +121,10 @@ export function buildPrompt(
   area: AreaStats | null,
 ): string {
   return `あなたは日本の空き家活用に詳しいアドバイザーです。
-所有者から相談を受け、「売却・賃貸・保持」のどれが有力かを判定し、診断レポートを書いてください。
+所有者から相談を受け、次の6つの選択肢からどれが有力かを判定し、診断レポートを書いてください。
+
+# 選択肢
+${optionsBlock()}
 
 # 相談内容
 ${inputBlock(request)}
@@ -118,8 +139,14 @@ ${criteriaBlock()}
 
 ${FALLBACK_POLICY}
 
+# 「活用」で挙げてよい用途
+utilize セクションでは、次のカタログにある用途の中から、この物件の条件に合うものを3つ程度選んで具体的に書いてください。
+**カタログに無い用途を創作しないこと。** 手続き・初期費用・収入・注意点は、ここに書かれた内容を使ってください。
+
+${utilizationBlock()}
+
 # 出力するセクション
-sections には次の8つをすべて日本語で書いてください。
+sections には次の項目をすべて日本語で書いてください。
 
 ${sectionsBlock()}
 
@@ -128,6 +155,6 @@ ${sectionsBlock()}
 - 金額を試算するときは、計算の前提（何を何倍したか）を必ず本文に書くこと。
 - 断定を避けるべきところでは「目安」「概算」と明示すること。
 - 税制・法制度に触れるときは、最終判断は専門家に相談するよう促すこと。
-- 箇条書きを使ってよい。1セクションは200〜500字程度。
+- 箇条書きを使ってよい。1セクションは150〜400字程度。選択肢のセクション（sell/rent/utilize/transfer/demolish/hold）は、推奨した選択肢を厚く、それ以外は簡潔に書くこと。
 - 敬体（です・ます）で、専門用語には短い説明を添えること。`;
 }

@@ -3,7 +3,7 @@ import { fetchSeries, findRegion } from "./estat";
 
 function regionResponse(
   parentName: string,
-  children: { code: string; name: string }[],
+  children: { code: string; name: string; level?: string }[],
 ) {
   return Response.json({
     GET_META_REGION_INF: {
@@ -16,6 +16,7 @@ function regionResponse(
               CLASS: children.map((c) => ({
                 "@regionCode": c.code,
                 "@name": c.name,
+                "@level": c.level ?? "9",
               })),
             },
           ],
@@ -43,7 +44,7 @@ function dataResponse(values: [string, string][]) {
 // Response は本文を一度しか読めないため、呼ぶたびに作る
 const TOKYO = () =>
   regionResponse("東京都", [
-    { code: "13100", name: "特別区部" },
+    { code: "13100", name: "特別区部", level: "7" },
     { code: "13201", name: "八王子市" },
   ]);
 const WARDS = () =>
@@ -90,10 +91,47 @@ describe("findRegion", () => {
     });
   });
 
+  it("郡の下にある町村も見つける（コード末尾が00でない中間ノード）", async () => {
+    const nara = () =>
+      regionResponse("奈良県", [
+        { code: "29201", name: "奈良市" },
+        { code: "29340", name: "生駒郡", level: "6" },
+      ]);
+    const gun = () =>
+      regionResponse("生駒郡", [
+        { code: "29342", name: "斑鳩町" },
+        { code: "29343", name: "安堵町" },
+      ]);
+    stubFetch((url) => (url.includes("29340") ? gun() : nara()));
+
+    await expect(findRegion("29", "斑鳩町")).resolves.toMatchObject({
+      code: "29342",
+    });
+  });
+
+  it("郡名を付けた「生駒郡斑鳩町」でも照合する", async () => {
+    const nara = () =>
+      regionResponse("奈良県", [{ code: "29340", name: "生駒郡", level: "6" }]);
+    const gun = () =>
+      regionResponse("生駒郡", [{ code: "29342", name: "斑鳩町" }]);
+    stubFetch((url) => (url.includes("29340") ? gun() : nara()));
+
+    await expect(findRegion("29", "生駒郡斑鳩町")).resolves.toMatchObject({
+      code: "29342",
+    });
+  });
+
+  it("市（level 9）の下は探しに行かない", async () => {
+    const mock = stubFetch(TOKYO);
+    await findRegion("13", "存在しない町");
+    // 特別区部（level 7）だけ潜り、八王子市（level 9）は潜らない
+    expect(mock.mock.calls).toHaveLength(2);
+  });
+
   it("政令市は「京都市中京区」のような連結名でも照合する", async () => {
     const kyoto = () =>
       regionResponse("京都府", [
-        { code: "26100", name: "京都市" },
+        { code: "26100", name: "京都市", level: "8" },
         { code: "26201", name: "福知山市" },
       ]);
     const kyotoCity = () =>

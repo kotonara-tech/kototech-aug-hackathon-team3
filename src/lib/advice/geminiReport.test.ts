@@ -72,7 +72,7 @@ describe("toAdviceResult", () => {
 
   it("セクションが1つでも欠けていたら null", () => {
     const sections = fullSections();
-    delete sections.risk;
+    delete sections.utilize;
     expect(toAdviceResult({ ...RAW, sections }, AREA, "m")).toBeNull();
   });
 

@@ -1,12 +1,10 @@
 import { listIndicators, type AreaStats, type Indicator } from "../areaStats";
 import type { AdviceRequest, AdviceResult, DataSourceStatus } from "../types";
-import { scoreOptions, type Recommendation } from "./score";
+import { optionOf, type Recommendation } from "./options";
+import { scoreOptions } from "./score";
+import { suggestUtilizations } from "./utilization";
 
-const LABEL: Record<Recommendation, string> = {
-  sell: "売却",
-  rent: "賃貸",
-  hold: "保持",
-};
+const LABEL = (key: Recommendation) => optionOf(key).label;
 
 /** 1 坪 = 3.305785 m2 */
 const TSUBO_IN_SQUARE_METERS = 3.305785;
@@ -20,6 +18,9 @@ const ASSESSED_RATIO = 0.7;
 const SOURCE = "統計ダッシュボード（総務省統計局・利用登録不要の公開API）";
 const NO_DATA_NOTE =
   "市区町村名を統計ダッシュボードの地域一覧で照合できなかったか、通信に失敗しました。";
+
+/** 木造戸建ての解体費の坪単価目安（円/坪） */
+const DEMOLITION_COST_PER_TSUBO = 45000;
 
 /** 円を「1,234万円」形式にする */
 function man(yen: number): string {
@@ -55,7 +56,7 @@ function summarySection(
   recommendation: Recommendation,
   reasons: string[],
 ): string {
-  const head = `${request.prefecture}${request.city}の物件について、現時点でもっとも有力な選択肢は「${LABEL[recommendation]}」です。`;
+  const head = `${request.prefecture}${request.city}の物件について、現時点でもっとも有力な選択肢は「${LABEL(recommendation)}」です。`;
   const body =
     reasons.length > 0
       ? reasons.map((r) => `・${r}`).join("\n")
@@ -152,6 +153,95 @@ ${trend}・相続予定者と、誰がいつ引き継ぐのかを先に決めて
 ・建物を解体すると住宅用地の特例が外れ、固定資産税が上がる点に注意してください`;
 }
 
+
+function utilizeSection(request: AdviceRequest, area: AreaStats | null): string {
+  const candidates = suggestUtilizations(request.detail, area);
+
+  if (candidates.length === 0) {
+    return `建物がないため、住まい以外の使い道という選択肢はありません。
+
+土地としての活用（駐車場、資材置場、太陽光、貸農園など）は「解体という選択」に記載しています。`;
+  }
+
+  const blocks = candidates.map(
+    (u) => `■ ${u.name}
+${u.summary}
+・必要な手続き：${u.permits.join(" / ")}
+・初期費用の目安：${u.initialCost}
+・収入の考え方：${u.revenue}
+・注意点：${u.caution}`,
+  );
+
+  return `住まいとして貸すのが難しくても、別の用途なら使い道が残っていることがあります。入力された条件から、次の${candidates.length}つが候補になります。
+
+${blocks.join("\n\n")}
+
+【共通して先に確認すること】
+・用途地域（住居専用地域では店舗・宿泊に制限があります）
+・延床200㎡を超える用途変更は建築確認が必要です
+・消防用設備の要否（不特定多数が入る用途では負担が大きくなります）
+・自治体に改修補助や活用補助がないか（空き家担当窓口へ）`;
+}
+
+function transferSection(request: AdviceRequest, area: AreaStats | null): string {
+  const thin = area?.population && area.population.value < 15000;
+  const head = thin
+    ? `${area?.region.name}の人口は${number(Math.round(area!.population!.value))}人です。この規模では通常の売買・賃貸の市場が成立しないことがあり、「いくらで売るか」より「誰に引き受けてもらうか」を考えた方が前に進みます。`
+    : "売却も賃貸も決まらない状態が続くなら、価格にこだわらず引き受け手を探す方法があります。";
+
+  return `${head}
+
+【引き受け手の探し方】
+■ 空き家バンクに登録する
+市区町村が運営する掲示板です。登録は無料で、移住希望者が見ています。自治体によっては、成約時に改修費や家財撤去費の補助が出ます。
+
+■ 隣地の所有者に声をかける
+最も成約しやすい相手です。隣地と一体になることで土地の価値が上がるため、市場価格が付かない土地でも引き取ってもらえることがあります。
+
+■ 自治体・NPO・地域団体に寄付する
+受け入れには条件があり、断られることも多いのが実情です。まず市区町村の空き家担当窓口に相談してください。
+
+■ 無償譲渡・マッチングサイトを使う
+「0円物件」として掲載する方法です。譲渡でも所有権移転登記の費用（数万円〜）と、受け取る側に不動産取得税・贈与税がかかる場合があります。
+
+■ 相続土地国庫帰属制度を使う（土地のみ）
+相続した土地を国に引き取ってもらう制度です。建物があると使えず、更地にする必要があります。負担金（原則20万円〜）と審査手数料がかかります。
+
+【注意】
+・譲渡でも契約書は必ず作ること。引き渡し後の建物の不具合について、責任の範囲を明記します
+・「タダでも引き取ってもらえない」ことは実際にあります。その場合は解体を含めて検討してください`;
+}
+
+function demolishSection(request: AdviceRequest, area: AreaStats | null): string {
+  const tsubo = request.detail.tsubo;
+  const wooden = request.detail.structure === "木造";
+  const estimate =
+    tsubo !== undefined
+      ? `${tsubo}坪の${wooden ? "木造" : ""}建物なら、解体費はおよそ${man(tsubo * DEMOLITION_COST_PER_TSUBO)}が目安です（坪${number(DEMOLITION_COST_PER_TSUBO)}円で試算。木造以外、前面道路が狭い、アスベストがある場合は上振れします）。`
+      : "解体費は木造戸建てで坪4万〜6万円が目安です。坪数を入力すると概算を表示できます。";
+
+  const taxWarning = `【固定資産税が上がる点に注意】
+建物を壊すと住宅用地の特例が外れ、土地の固定資産税が最大6倍になります。ただし「特定空家」「管理不全空家」に指定された場合も同じく特例が外れるため、傷んだ建物を放置しても結局は同じ負担になります。`;
+
+  const afterUse = `【更地にしたあとの使い道】
+・土地として売る（建物付きより買い手の幅が広がります）
+・月極駐車場（舗装費が別途50万〜100万円程度）
+・資材置場・トランクルーム用地として貸す
+・貸農園、地域の広場として自治体・団体に貸す
+・相続土地国庫帰属制度の申請（更地であることが条件のひとつです）`;
+
+  const subsidy = `【補助金を先に確認すること】
+多くの市区町村に老朽危険空家の除却補助があります（工事費の2分の1・上限50万〜100万円程度が一般的）。${area ? `${area.region.name}の空き家担当窓口` : "市区町村の空き家担当窓口"}に、着工前に必ず確認してください。着工後の申請は認められないのが通例です。`;
+
+  return `${estimate}
+
+${taxWarning}
+
+${subsidy}
+
+${afterUse}`;
+}
+
 function marketSection(request: AdviceRequest, area: AreaStats | null): string {
   if (!area) {
     return `${request.city}のオープンデータを取得できませんでした。
@@ -227,6 +317,27 @@ ${aged}
 
 function nextSection(recommendation: Recommendation): string {
   const plans: Record<Recommendation, string[]> = {
+    utilize: [
+      "用途地域を市区町村の都市計画担当窓口で確認する",
+      "候補の用途に必要な許認可を、保健所・消防署に電話で確認する",
+      "改修費の概算見積もりを2社から取る",
+      "自治体に活用補助・改修補助がないか空き家担当窓口で聞く",
+      "小さく試せる使い方（スペース貸しなど）から始めて需要を確かめる",
+    ],
+    transfer: [
+      "市区町村の空き家バンクに登録できるか窓口に問い合わせる",
+      "隣地の所有者に引き取りの意思がないか打診する",
+      "相続登記が済んでいるか確認する（未了なら譲渡できません）",
+      "家財の撤去費用の見積もりを取る（補助が出る自治体があります）",
+      "譲渡契約書の作り方を司法書士に相談する",
+    ],
+    demolish: [
+      "市区町村の老朽危険空家除却補助の要件と締切を確認する（着工前に必須）",
+      "解体業者2〜3社から見積もりを取る（アスベスト調査の要否も確認）",
+      "解体後の固定資産税額を資産税課で試算してもらう",
+      "更地にしたあとの使い道（売却・駐車場・貸地）を先に決める",
+      "建物滅失登記の手続きを確認する（解体後1か月以内）",
+    ],
     sell: [
       "固定資産税の課税明細書と登記簿謄本を手元に揃える",
       "相続登記が済んでいるか確認する（未了なら司法書士へ）",
@@ -252,7 +363,7 @@ function nextSection(recommendation: Recommendation): string {
 
   const checklist = plans[recommendation].map((v) => `□ ${v}`).join("\n");
 
-  return `判定は「${LABEL[recommendation]}」でした。次の順で進めてください。
+  return `判定は「${LABEL(recommendation)}」でした。次の順で進めてください。
 
 ${checklist}
 
@@ -313,6 +424,9 @@ export function buildReport(
       sell: sellSection(request, area),
       rent: rentSection(request, area),
       hold: holdSection(request, area),
+      utilize: utilizeSection(request, area),
+      transfer: transferSection(request, area),
+      demolish: demolishSection(request, area),
       market: marketSection(request, area),
       cost: costSection(request, area),
       risk: riskSection(request, area),

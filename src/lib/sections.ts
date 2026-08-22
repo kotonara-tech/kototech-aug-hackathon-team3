@@ -29,6 +29,21 @@ export const ADVICE_SECTIONS: AdviceSection[] = [
     lead: "保有し続ける場合の維持費と、将来の出口戦略。",
   },
   {
+    id: "utilize",
+    title: "活用という選択",
+    lead: "住まい以外の使い道。用途ごとの手続き、初期費用、収入の目安。",
+  },
+  {
+    id: "transfer",
+    title: "譲渡という選択",
+    lead: "空き家バンク、隣地所有者、自治体・NPO。引き受け手の探し方。",
+  },
+  {
+    id: "demolish",
+    title: "解体という選択",
+    lead: "除却の費用、固定資産税への影響、更地にしたあとの使い道。",
+  },
+  {
     id: "market",
     title: "エリアの相場と動向",
     lead: "選択した市区町村の取引事例、人口動態、需要の傾向。",

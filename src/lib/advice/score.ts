@@ -1,7 +1,8 @@
 import type { AreaStats } from "../areaStats";
 import type { AdviceRequestDetail } from "../types";
+import { RECOMMENDATIONS, type Recommendation } from "./options";
 
-export type Recommendation = "sell" | "rent" | "hold";
+export type { Recommendation };
 
 export type Scores = Record<Recommendation, number>;
 
@@ -14,9 +15,9 @@ export type Scoring = {
 
 /**
  * 同点時の優先順。情報が乏しいほど「まず動かない（保持）」に寄せたいので、
- * 初期値で hold に 1 を置き、同点なら売却→賃貸→保持の順で選ぶ。
+ * 初期値で hold に 1 を置き、同点なら OPTIONS の並び順で先にあるものを選ぶ。
  */
-const TIE_BREAK: Recommendation[] = ["sell", "rent", "hold"];
+const TIE_BREAK: readonly Recommendation[] = RECOMMENDATIONS;
 
 type Rule = {
   /** 条件に当てはまれば加点内容と根拠を返す */
@@ -194,14 +195,134 @@ const RULES: Rule[] = [
       return null;
     },
   },
+  {
+    // 建物がまだ使えるのに住宅需要が薄いときは、住まい以外の使い道を勧める
+    apply: (detail, area) => {
+      if (detail.property_type === "土地のみ") return null;
+      const y = detail.built_years;
+      if (y !== undefined && y >= 60) return null; // 解体が先
+
+      let delta = 0;
+      const reasons: string[] = [];
+
+      if (
+        detail.property_type === "店舗・事務所" ||
+        detail.property_type === "併用住宅"
+      ) {
+        delta += 3;
+        reasons.push(`${detail.property_type}はもともと住居以外の用途を想定した建物です`);
+      }
+      const v = area?.vacancyRate;
+      if (v && v.value >= 18) {
+        delta += 3;
+        reasons.push("住宅としての借り手の取り合いが激しいエリアです");
+      } else if (v && v.value >= 13) {
+        delta += 1;
+        reasons.push("住宅としての借り手はやや探しにくいエリアです");
+      }
+      const pop = area?.population;
+      if (pop && pop.value < 30000) {
+        delta += 1;
+        reasons.push("人口規模が小さく、住宅の借り手そのものが限られます");
+      }
+      if (delta === 0) return null;
+
+      return {
+        delta: { utilize: delta },
+        reason: `${reasons.join("、")}。宿・店舗・地域の拠点など、住まい以外の使い道を検討する価値があります。`,
+      };
+    },
+  },
+  {
+    // 売っても貸しても成立しない条件が重なったら、引き受け手を探す方向へ
+    apply: (_detail, area) => {
+      let delta = 0;
+      const reasons: string[] = [];
+
+      const pop = area?.population;
+      if (pop && pop.value < 5000) {
+        delta += 3;
+        reasons.push(`人口${Math.round(pop.value).toLocaleString("ja-JP")}人と市場が非常に小さく`);
+      } else if (pop && pop.value < 15000) {
+        delta += 1;
+        reasons.push("人口規模が小さく");
+      }
+      const price = area?.landPrice;
+      if (price && price.value <= 40000) {
+        delta += 1;
+        reasons.push("地価が低いため売却しても手残りがほとんど無く");
+      }
+      const v = area?.vacancyRate;
+      if (v && v.value >= 20) {
+        delta += 1;
+        reasons.push("空き家が余っていて買い手・借り手が付きにくく");
+      }
+      if (delta < 2) return null;
+
+      return {
+        delta: { transfer: delta },
+        reason: `${reasons.join("、")}、通常の売買・賃貸が成立しにくい条件です。空き家バンクや隣地所有者への譲渡も選択肢になります。`,
+      };
+    },
+  },
+  {
+    // 建物を残すこと自体がリスクになる段階
+    apply: (detail, area) => {
+      const y = detail.built_years;
+      if (y === undefined) return null;
+
+      let delta = 0;
+      const reasons: string[] = [];
+
+      if (y >= 60) {
+        delta += 3;
+        reasons.push(`築${y}年で、耐震性・倒壊リスクが現実的な水準です`);
+      } else if (y >= 50 && detail.structure === "木造") {
+        delta += 2;
+        reasons.push(`築${y}年の木造で、法定耐用年数を大きく超えています`);
+      }
+      if (delta === 0) return null;
+
+      const v = area?.vacancyRate;
+      if (v && v.value >= 18) {
+        delta += 1;
+        reasons.push("同じ状態の空き家が多いエリアで、建物付きでは売りにくくなっています");
+      }
+
+      // 土地に値が付くなら「解体して売る」で足りる。解体そのものが答えになるのは、
+      // 売っても引き取り手が期待できないときだけ。
+      const price = area?.landPrice?.value;
+      const pop = area?.population?.value;
+      const noMarket =
+        (price !== undefined && price <= 40000) ||
+        (pop !== undefined && pop < 15000);
+      const suppressSell = noMarket ? -3 : 0;
+      if (noMarket) {
+        delta += 2;
+        reasons.push("土地にもほとんど値が付かず、建物付きのままでは買い手を探しにくい状況です");
+      }
+
+      return {
+        delta: { demolish: delta, rent: -2, sell: suppressSell },
+        reason: `${reasons.join("。")}。除却して更地にする選択肢を、費用と固定資産税への影響を含めて検討してください。`,
+      };
+    },
+  },
 ];
 
-/** 入力とエリアのオープンデータから、売却・賃貸・保持のスコアを出して推奨を決める */
+/** 入力とエリアのオープンデータから、6つの選択肢のスコアを出して推奨を決める */
 export function scoreOptions(
   detail: AdviceRequestDetail,
   area: AreaStats | null,
 ): Scoring {
-  const scores: Scores = { sell: 0, rent: 0, hold: 1 };
+  const scores: Scores = {
+    sell: 0,
+    rent: 0,
+    utilize: 0,
+    transfer: 0,
+    demolish: 0,
+    hold: 1,
+  };
   const reasons: string[] = [];
 
   for (const rule of RULES) {

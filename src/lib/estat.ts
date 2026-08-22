@@ -51,7 +51,18 @@ function dig(source: unknown, ...keys: string[]): unknown {
   );
 }
 
-type RegionClass = { "@regionCode"?: string; "@name"?: string };
+type RegionClass = {
+  "@regionCode"?: string;
+  "@name"?: string;
+  /** 6=郡 7=特別区部 8=政令市 9=市 10=特別区 11=政令市の区 */
+  "@level"?: string;
+};
+
+/**
+ * 下にさらに市区町村がぶら下がる中間ノードの階層。
+ * 6=郡（町村を含む） / 7=特別区部（23区） / 8=政令指定都市（行政区）
+ */
+const GROUP_LEVELS = new Set(["6", "7", "8"]);
 
 /** getRegionInfo の応答から「親の名前」と「子の一覧」を取り出す */
 async function fetchChildren(
@@ -74,8 +85,9 @@ async function fetchChildren(
 /**
  * 市区町村名から地域コード（5桁）を引く。
  *
- * 東京23区は「特別区部」、政令市は市の下に区がぶら下がる二段構造なので、
- * 直下で見つからなければグループ（コード末尾が "00"）を 1 階層だけ潜る。
+ * 都道府県の直下には、市のほかに「郡」「特別区部」「政令市」という
+ * 中間ノードがあり、町村や行政区はその下にぶら下がる。
+ * 直下で見つからなければ、中間ノードを 1 階層だけ潜って探す。
  */
 export async function findRegion(
   prefectureCode: string,
@@ -91,23 +103,26 @@ export async function findRegion(
     return { code: direct["@regionCode"], name: direct["@name"] ?? cityName };
   }
 
-  const groups = children.filter((c) => c["@regionCode"]?.endsWith("00"));
+  const groups = children.filter((c) =>
+    GROUP_LEVELS.has(c["@level"] ?? ""),
+  );
   for (const group of groups) {
     const groupCode = group["@regionCode"];
     if (!groupCode) continue;
     const groupName = normalize(group["@name"] ?? "");
 
-    const { children: wards } = await fetchChildren(groupCode);
-    const hit = wards.find((w) => {
-      const ward = normalize(w["@name"] ?? "");
+    const { children: members } = await fetchChildren(groupCode);
+    const hit = members.find((m) => {
+      const member = normalize(m["@name"] ?? "");
       // 「中京区」でも「京都市中京区」でも当てられるようにする
-      return ward === target || `${groupName}${ward}` === target;
+      return member === target || `${groupName}${member}` === target;
     });
     if (hit?.["@regionCode"]) {
-      // 「北区」のような重複しやすい名前は市名を添えて返す
-      const name = groupCode.endsWith("100") && groupName !== "特別区部"
-        ? `${group["@name"]}${hit["@name"]}`
-        : (hit["@name"] ?? cityName);
+      // 政令市の「北区」のように重複しやすい名前には市名を添えて返す
+      const name =
+        group["@level"] === "8"
+          ? `${group["@name"]}${hit["@name"]}`
+          : (hit["@name"] ?? cityName);
       return { code: hit["@regionCode"], name };
     }
   }
