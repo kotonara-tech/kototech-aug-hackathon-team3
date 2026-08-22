@@ -19,12 +19,17 @@ export type PropertyDetailField = keyof PropertyDetail;
 /** 推奨アクション（売却 / 賃貸 / 保持） */
 export type Recommendation = "sell" | "rent" | "hold";
 
+/** 選択肢ごとのおすすめ度（0〜100）。API から受け取る。 */
+export type RecommendationScores = Record<Recommendation, number>;
+
 /** 診断結果。外部の診断 API から受け取る。 */
 export type AdviceResult = {
   /** 推奨アクション */
   recommendation: Recommendation;
   /** その選択肢を取ったうえで、どう活用するかの説明文 */
   usage: string;
+  /** 売却・賃貸・保持それぞれのおすすめ度 */
+  scores: RecommendationScores;
 };
 
 /** API へ送る詳細項目。未入力の項目はキーごと省く。Python 側に合わせて snake_case。 */

@@ -11,6 +11,7 @@ const REQUEST: AdviceRequest = {
 const RESULT: AdviceResult = {
   recommendation: "sell",
   usage: "売却して現金化する活用が見込めます。",
+  scores: { sell: 78, rent: 40, hold: 25 },
 };
 
 function mockFetch(response: Response) {

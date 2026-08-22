@@ -7,7 +7,11 @@ const PAYLOAD = {
   detail: { tsubo: 35 },
 };
 
-const RESULT = { recommendation: "sell", usage: "売却して現金化する。" };
+const RESULT = {
+  recommendation: "sell",
+  usage: "売却して現金化する。",
+  scores: { sell: 78, rent: 40, hold: 25 },
+};
 
 function postRequest(body: unknown = PAYLOAD) {
   return new Request("http://localhost:3000/api/advice", {

@@ -1,3 +1,4 @@
+import { RecommendationGauges } from "@/components/RecommendationGauges";
 import { RECOMMENDATION_LABELS } from "@/lib/recommendation";
 import type { AdviceResult } from "@/lib/types";
 
@@ -32,6 +33,16 @@ export function AdviceOutput({ result }: Props) {
           <p className="mt-3 text-center text-slate-600">
             この空き家におすすめの選択肢です。
           </p>
+          <div className="mt-8 border-t border-slate-200 pt-8">
+            <p className="mb-4 text-sm font-bold tracking-widest text-slate-400">
+              おすすめ度
+            </p>
+            <RecommendationGauges
+              scores={result.scores}
+              recommendation={result.recommendation}
+            />
+          </div>
+
           <p className="mt-8 border-t border-slate-200 pt-8 leading-relaxed whitespace-pre-wrap text-slate-800">
             {result.usage}
           </p>

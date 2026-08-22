@@ -14,6 +14,7 @@ beforeEach(() => {
   postAdviceMock.mockResolvedValue({
     recommendation: "sell",
     usage: "売却して現金化し、解体費用に充てる活用が見込めます。",
+    scores: { sell: 78, rent: 40, hold: 25 },
   });
 });
 
@@ -89,7 +90,11 @@ describe("空き家アドバイス画面", () => {
 
     await waitFor(() => expect(submit).toBeDisabled());
     expect(screen.getByRole("button", { name: /診断中/ })).toBeInTheDocument();
-    release({ recommendation: "sell", usage: "活用文" });
+    release({
+      recommendation: "sell",
+      usage: "活用文",
+      scores: { sell: 78, rent: 40, hold: 25 },
+    });
   });
 
   it("診断結果を受け取ると出力欄に反映される", async () => {
@@ -103,6 +108,10 @@ describe("空き家アドバイス画面", () => {
     expect(
       screen.getByText("売却して現金化し、解体費用に充てる活用が見込めます。"),
     ).toBeInTheDocument();
+    expect(screen.getByRole("meter", { name: "売却" })).toHaveAttribute(
+      "aria-valuenow",
+      "78",
+    );
   });
 
   it("送信に失敗するとエラーメッセージを表示する", async () => {
